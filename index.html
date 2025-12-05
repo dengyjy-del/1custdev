@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Касдев-опрос</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Telegram WebApp JS -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, system-ui, BlinkMacSystemFont, "SF Pro Text", "Inter", sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 0% 0%, #1f2933, #020617 55%, #000 100%);
+      color: #f9fafb;
+      padding: 20px;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 900px;
+      border-radius: 26px;
+      background: radial-gradient(circle at 10% 0%, rgba(255,255,255,0.12), transparent 55%),
+                  radial-gradient(circle at 90% 100%, rgba(96,165,250,0.35), transparent 60%);
+      padding: 1px;
+      box-shadow:
+        0 30px 80px rgba(0,0,0,0.75),
+        0 0 0 1px rgba(255,255,255,0.05);
+      backdrop-filter: blur(40px);
+    }
+
+    .glass-panel {
+      border-radius: 24px;
+      background: rgba(12, 15, 25, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(30px);
+      padding: 22px 22px 18px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .glass-panel::before {
+      content: "";
+      position: absolute;
+      inset: -40%;
+      background:
+        radial-gradient(circle at 0 0, rgba(255,255,255,0.12), transparent 55%),
+        radial-gradient(circle at 100% 100%, rgba(96,165,250,0.4), transparent 60%);
+      opacity: 0.4;
+      mix-blend-mode: screen;
+      pointer-events: none;
+    }
+
+    .glass-inner {
+      position: relative;
+      z-index: 1;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+
+    .window-dots {
+      display: flex;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: radial-gradient(circle at 30% 30%, #fff, transparent);
+      position: relative;
+    }
+    .dot.red   { background-color: #f87171; }
+    .dot.amber { background-color: #facc15; }
+    .dot.green { background-color: #4ade80; }
+
+    .title-block {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .title {
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      font-size: 14px;
+      text-transform: uppercase;
+      color: #e5e7eb;
+    }
+
+    .subtitle {
+      font-size: 12px;
+      color: #9ca3af;
+    }
+
+    .step-indicator {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: #9ca3af;
+    }
+
+    .progress-bar {
+      flex: 1;
+      height: 4px;
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0;
+      background: linear-gradient(90deg, #60a5fa, #a855f7, #f97316);
+      border-radius: 999px;
+      transition: width 0.25s ease-out;
+    }
+
+    .questions-container {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-top: 6px;
+      max-height: 60vh;
+      overflow-y: auto;
+      padding-right: 6px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(148,163,184,0.7) transparent;
+    }
+
+    .questions-container::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .questions-container::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .questions-container::-webkit-scrollbar-thumb {
+      background: rgba(148,163,184,0.7);
+      border-radius: 999px;
+    }
+
+    .section-title {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: #9ca3af;
+      margin-bottom: 4px;
+    }
+
+    .question-card {
+      border-radius: 18px;
+      padding: 12px 14px;
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(15, 23, 42, 0.7));
+      border: 1px solid rgba(148, 163, 184, 0.45);
+      box-shadow: 0 14px 30px rgba(15, 23, 42, 0.8);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .question-label {
+      font-size: 14px;
+      color: #e5e7eb;
+      line-height: 1.4;
+    }
+
+    .question-hint {
+      font-size: 11px;
+      color: #9ca3af;
+    }
+
+    textarea {
+      margin-top: 4px;
+      resize: vertical;
+      min-height: 64px;
+      max-height: 200px;
+      padding: 8px 9px;
+      border-radius: 14px;
+      border: 1px solid rgba(148, 163, 184, 0.55);
+      background: rgba(15, 23, 42, 0.85);
+      color: #f9fafb;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+
+    textarea:focus {
+      border-color: #60a5fa;
+      box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.5);
+      background: rgba(15, 23, 42, 0.98);
+    }
+
+    .nav-bar {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .nav-left {
+      font-size: 11px;
+      color: #9ca3af;
+    }
+
+    .nav-buttons {
+      display: flex;
+      gap: 10px;
+    }
+
+    button {
+      border: none;
+      border-radius: 999px;
+      padding: 10px 18px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      background: linear-gradient(135deg, #60a5fa, #a855f7);
+      color: #f9fafb;
+      box-shadow: 0 12px 25px rgba(59,130,246,0.45);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.08s ease, box-shadow 0.1s ease, opacity 0.12s ease;
+    }
+
+    button:active {
+      transform: translateY(1px) scale(0.99);
+      box-shadow: 0 4px 10px rgba(15,23,42,0.9);
+    }
+
+    .btn-secondary {
+      background: rgba(15,23,42,0.9);
+      border: 1px solid rgba(148,163,184,0.6);
+      box-shadow: none;
+      color: #e5e7eb;
+    }
+
+    .btn-secondary:active {
+      box-shadow: none;
+    }
+
+    .chip {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(148,163,184,0.5);
+      background: rgba(15,23,42,0.85);
+      color: #9ca3af;
+    }
+
+    .status {
+      font-size: 12px;
+      margin-top: 6px;
+    }
+
+    .status.ok {
+      color: #4ade80;
+    }
+
+    .status.err {
+      color: #f97373;
+    }
+
+    @media (max-width: 600px) {
+      .glass-panel {
+        padding: 16px 14px 14px;
+        border-radius: 20px;
+      }
+      .section-title {
+        font-size: 13px;
+      }
+      .question-label {
+        font-size: 13px;
+      }
+      textarea {
+        font-size: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <div class="glass-panel">
+    <div class="glass-inner">
+      <div class="top-bar">
+        <div class="window-dots">
+          <div class="dot red"></div>
+          <div class="dot amber"></div>
+          <div class="dot green"></div>
+        </div>
+        <div class="title-block">
+          <div class="title">Касдев-опрос</div>
+          <div class="subtitle">Про ошибки в проектировании и «цифровые двойники»</div>
+        </div>
+        <span class="chip" id="stepChip">Шаг 1 из 6</span>
+      </div>
+
+      <div class="step-indicator">
+        <span id="stepLabel">О вас</span>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+
+      <div class="questions-container" id="questionsContainer"></div>
+
+      <div class="nav-bar">
+        <div class="nav-left" id="navHint">Можно пропускать вопросы, если они не относятся к вам.</div>
+        <div class="nav-buttons">
+          <button class="btn-secondary" id="prevBtn">Назад</button>
+          <button id="nextBtn">Дальше</button>
+        </div>
+      </div>
+      <div class="status" id="statusText"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Конфигурация шагов и вопросов
+  const steps = [
+    {
+      title: "О вас",
+      questions: [
+        { id: "q1", label: "Расскажите, чем вы занимаетесь в компании на уровне обычного рабочего дня?" },
+        { id: "q2", label: "С какими объектами вы работаете чаще всего за последние 1–2 года? (тип, размер, стадии)" },
+        { id: "q3", label: "Если вспомнить последние 2–3 проекта, какую часть процесса проектирования/строительства вы контролировали лично?" }
+      ]
+    },
+    {
+      title: "Последний крупный объект",
+      questions: [
+        { id: "q4", label: "Возьмём последний крупный объект, с которым вы работали. Расскажите по шагам, как шёл путь от ТЗ до начала стройки." },
+        { id: "q5", label: "На каком этапе в этом проекте было больше всего хаоса/неопределённости?" },
+        { id: "q6", label: "Какие цифровые инструменты и форматы вы реально использовали на этом проекте? (BIM, 2D-чертежи, Excel, платформы и т.п.)" },
+        { id: "q7", label: "С кем вам приходилось больше всего согласовывать изменения по проекту? Как это происходило на практике?" }
+      ]
+    },
+    {
+      title: "Ошибки на стройке",
+      questions: [
+        { id: "q8", label: "Вспомните последний случай, когда ошибка в проекте всплыла уже на стройке. Что именно произошло?" },
+        { id: "q9", label: "Как вы об этом узнали?" },
+        { id: "q10", label: "Что пришлось делать дальше?" },
+        { id: "q11", label: "Был ли за последний год проект, где из-за коллизий/несостыковок были существенные переделки? В чём заключалась проблема, на каком этапе её нашли?" },
+        { id: "q12", label: "Сколько людей и времени в итоге потратили на исправление?" }
+      ]
+    },
+    {
+      title: "Смета и последствия",
+      questions: [
+        { id: "q13", label: "Когда из-за проектных ошибок или недочётов приходилось менять смету — как это выглядело в последний раз?" },
+        { id: "q14", label: "На сколько процентов / в деньгах вырос бюджет тогда?" },
+        { id: "q15", label: "На каком последнем проекте вы сильнее всего пострадали из-за неточных объёмов, нестыковок между разделами или недоверия между участниками? Опишите самый показательный пример." },
+        { id: "q16", label: "Когда в последний раз вы целенаправленно пытались снизить количество ошибок в проектировании? Что именно сделали и чья это была инициатива?" }
+      ]
+    },
+    {
+      title: "Инструменты и внедрение",
+      questions: [
+        { id: "q17", label: "Пользуетесь ли вы на практике автоматическими проверками моделей/коллизий? Если да — как это выглядело в последний раз, что проверяли, что нашли? Если нет — пробовали ли когда-нибудь и почему отказались?" },
+        { id: "q18", label: "Вспомните последний раз, когда вы покупали/внедряли новый инструмент для проектирования/контроля (BIM-платформа, CDE, софт для коллизий и т.п.). Что вас тогда подтолкнуло искать решение?" },
+        { id: "q19", label: "Какие варианты вы рассматривали и почему выбрали именно тот, который выбрали?" },
+        { id: "q20", label: "Если вы привлекали внешнюю компанию для проверки проекта или модели: зачем вы это делали, чем остались довольны, а чем нет?" },
+        { id: "q21", label: "Когда вы в последний раз тратили деньги на улучшение проектирования/цифровизации: какой примерно порядок бюджета был?" }
+      ]
+    },
+    {
+      title: "Цифровой двойник и единая модель",
+      questions: [
+        { id: "q22", label: "Кто конкретно был вовлечён в решение по внедрению новых инструментов: кто инициировал поиск, кто сравнивал варианты, у кого было право последнего слова?" },
+        { id: "q23", label: "Какие аргументы реально сработали, чтобы решение одобрили? (сроки, риски, требования заказчика и т.п.)" },
+        { id: "q24", label: "Когда вы в последний раз сталкивались с термином «цифровой двойник» в своей работе? В каком контексте и что именно предлагали / внедряли?" },
+        { id: "q25", label: "Если у вас пытались сделать «единую цифровую модель объекта»: как это выглядело на практике, что получилось полезного, а что осталось на словах?" },
+        { id: "q26", label: "Можете вспомнить проект, где единая актуальная модель объекта (если бы она была) могла бы реально изменить исход? Что там пошло не так и в каком месте эта модель могла бы помочь?" }
+      ]
+    }
+  ];
+
+  const answers = {};
+  let currentStep = 0;
+  const totalSteps = steps.length;
+
+  const questionsContainer = document.getElementById("questionsContainer");
+  const stepLabel = document.getElementById("stepLabel");
+  const stepChip  = document.getElementById("stepChip");
+  const progressFill = document.getElementById("progressFill");
+  const prevBtn = document.getElementById("prevBtn");
+  const nextBtn = document.getElementById("nextBtn");
+  const statusText = document.getElementById("statusText");
+
+  const tg = window.Telegram ? window.Telegram.WebApp : null;
+  if (tg) {
+    tg.expand();
+    tg.setBackgroundColor("#020617");
+    tg.setHeaderColor("secondary_bg_color");
+  }
+
+  function renderStep() {
+    const step = steps[currentStep];
+    stepLabel.textContent = step.title;
+    stepChip.textContent = `Шаг ${currentStep + 1} из ${totalSteps}`;
+    progressFill.style.width = `${((currentStep + 1) / totalSteps) * 100}%`;
+
+    questionsContainer.innerHTML = "";
+    const sectionTitle = document.createElement("div");
+    sectionTitle.className = "section-title";
+    sectionTitle.textContent = step.title;
+    questionsContainer.appendChild(sectionTitle);
+
+    step.questions.forEach(q => {
+      const card = document.createElement("div");
+      card.className = "question-card";
+
+      const label = document.createElement("div");
+      label.className = "question-label";
+      label.textContent = q.label;
+
+      const hint = document.createElement("div");
+      hint.className = "question-hint";
+      hint.textContent = "Можно отвечать свободно, в произвольной форме.";
+
+      const textarea = document.createElement("textarea");
+      textarea.name = q.id;
+      textarea.value = answers[q.id] || "";
+      textarea.placeholder = "Ваш ответ...";
+
+      textarea.addEventListener("input", (e) => {
+        answers[q.id] = e.target.value;
+      });
+
+      card.appendChild(label);
+      card.appendChild(hint);
+      card.appendChild(textarea);
+      questionsContainer.appendChild(card);
+    });
+
+    prevBtn.style.visibility = currentStep === 0 ? "hidden" : "visible";
+    nextBtn.textContent = currentStep === totalSteps - 1 ? "Отправить" : "Дальше";
+    statusText.textContent = "";
+  }
+
+  function goNext() {
+    if (currentStep < totalSteps - 1) {
+      currentStep++;
+      renderStep();
+    } else {
+      submitAnswers();
+    }
+  }
+
+  function goPrev() {
+    if (currentStep > 0) {
+      currentStep--;
+      renderStep();
+    }
+  }
+
+  async function submitAnswers() {
+    nextBtn.disabled = true;
+    prevBtn.disabled = true;
+    statusText.textContent = "Отправляем ответы...";
+    statusText.className = "status";
+
+    const payload = {
+      answers,
+      meta: {
+        timestamp: new Date().toISOString(),
+        source: "telegram_webapp",
+        telegramUser: tg ? tg.initDataUnsafe.user : null
+      }
+    };
+
+    try {
+      // ВАЖНО: сюда поставьте реальный URL вашего backend-а
+      const resp = await fetch("/api/answers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+
+      statusText.textContent = "Спасибо! Ответы сохранены 🙌";
+      statusText.className = "status ok";
+
+      if (tg) {
+        tg.HapticFeedback.notificationOccurred("success");
+        tg.close();
+      }
+    } catch (e) {
+      console.error(e);
+      statusText.textContent = "Что-то пошло не так при отправке. Попробуйте ещё раз.";
+      statusText.className = "status err";
+      nextBtn.disabled = false;
+      prevBtn.disabled = false;
+      if (tg) tg.HapticFeedback.notificationOccurred("error");
+    }
+  }
+
+  prevBtn.addEventListener("click", goPrev);
+  nextBtn.addEventListener("click", goNext);
+
+  renderStep();
+</script>
+</body>
+</html>
